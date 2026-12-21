@@ -9,9 +9,16 @@
 //   3. The screwdriver opens the fuse panel; the fuse lights the small UV
 //      lamp over the buoy painting. The painting's numbers are UV ink, so
 //      they only read under that lamp: order the buoys deepest first.
-//   4. That order is the wall safe's keypad code. Inside: the brass key.
-//   5. The brass key opens the chained, padlocked door before the tide
-//      fills the office.
+//   4. That order is the wall safe's keypad code. Inside: the brass key,
+//      its teeth orange with rust from the damp safe.
+//   5. The rusted key sticks in the door padlock. A can of lamp oil sits
+//      in the crate stencilled LAMP OIL under the safe; combine the oil
+//      with the key in your pockets, then the oiled key turns.
+//   Side valve: the brass stopcock by the door slows the water coming
+//      under it, once, for ninety seconds. The note clues it.
+//
+// Hints are always available, three levels deep per stage: a direction,
+// then the place to look, then the exact step. Each new level counts.
 
 export const DIAL_SYMBOLS = ['anchor', 'moon', 'bell', 'star'];
 export const DIAL_SOLUTION = ['anchor', 'bell', 'moon'];
@@ -31,14 +38,21 @@ export const SAFE_CODE = [...PAINTED_BUOYS]
 
 export const TIDE_SECONDS = 12 * 60;
 export const KEYPAD_LOCKOUT_SECONDS = 20;
-export const HINT_STALL_SECONDS = 90;
+export const STOPCOCK_SECONDS = 90;
 
 export function createGameState() {
   return {
     screen: 'title', // title | room | escaped | flooded
     panel: null, // dial | keypad | poster | painting | note | fusebox | door
     message: 'The tide is coming under the door. Three locks between you and the street.',
-    inventory: { screwdriver: false, fuse: false, note: false, brassKey: false },
+    inventory: {
+      screwdriver: false,
+      fuse: false,
+      note: false,
+      lampOil: false,
+      brassKey: false,
+    },
+    selectedItem: null, // pocket item picked up to combine or use
     rugLifted: false,
     dial: ['star', 'star', 'star'],
     drawerOpen: false,
@@ -49,12 +63,18 @@ export function createGameState() {
     keypadWrongStreak: 0,
     keypadLockoutLeft: 0,
     safeOpen: false,
+    keyOiled: false,
+    keyRustKnown: false,
+    oilCrateOpened: false,
+    valveExamined: false,
+    valveTurned: false,
+    combineFlash: false, // set on a fresh combine, for the inventory ring
     doorUnlocked: false,
     elapsed: 0,
     timeLeft: TIDE_SECONDS,
     secondsSinceProgress: 0,
     failures: 0,
-    hintUnlocked: false,
+    hintLevels: {}, // stage -> deepest hint level shown (0 to 3)
     hintsUsed: 0,
   };
 }
@@ -67,10 +87,7 @@ function progress(state, message) {
 
 function refuse(state, message, countsAsFailure = false) {
   state.message = message;
-  if (countsAsFailure) {
-    state.failures += 1;
-    if (state.failures >= 3) state.hintUnlocked = true;
-  }
+  if (countsAsFailure) state.failures += 1;
   return { ok: false, message };
 }
 
@@ -155,7 +172,6 @@ export function pressKeypadDigit(state, digit) {
     if (state.keypadWrongStreak >= 3) {
       state.keypadWrongStreak = 0;
       state.keypadLockoutLeft = KEYPAD_LOCKOUT_SECONDS;
-      state.hintUnlocked = true;
       return refuse(
         state,
         'Three wrong codes. The safe locks you out for a spell. Guessing will not float; read the painting.',
@@ -166,7 +182,10 @@ export function pressKeypadDigit(state, digit) {
   }
   state.safeOpen = true;
   state.inventory.brassKey = true;
-  return progress(state, 'Deepest buoy first. The safe sighs open on a heavy brass key.');
+  return progress(
+    state,
+    'Deepest buoy first. The safe sighs open on a heavy brass key, its teeth orange with rust.',
+  );
 }
 
 export function clearKeypadEntry(state) {
@@ -174,7 +193,82 @@ export function clearKeypadEntry(state) {
   return { ok: true, message: state.message };
 }
 
-/** Lock 3: the chained door and its padlock. */
+/** The lamp oil can in the crate under the safe. */
+export function takeLampOil(state) {
+  if (state.inventory.lampOil) {
+    return refuse(state, 'The crate holds straw and empty bottles now. The oil can is in your pocket.');
+  }
+  if (state.keyOiled) {
+    return refuse(state, 'Straw, empty bottles, and the smell of lamp oil. The key is oiled already.');
+  }
+  state.oilCrateOpened = true;
+  state.inventory.lampOil = true;
+  return progress(
+    state,
+    'In the lamp oil crate, one full can with a thin spout. Taken. Rust hates this stuff.',
+  );
+}
+
+const COMBINE_REFUSALS = {
+  'lampOil+note': 'Lamp oil on the harbourmaster\u2019s note would ruin the ink. Nothing happens.',
+  'lampOil+screwdriver': 'The screwdriver turns fine already. Save the oil for something seized.',
+  'fuse+lampOil': 'Oil and a glass fuse. The lamp over the painting would not thank you.',
+  'brassKey+note': 'The key scratches the note and learns nothing. Paper is not a lock.',
+  'brassKey+screwdriver': 'Key against screwdriver: a small clink, no progress. One of them wants a lock.',
+  'note+screwdriver': 'You could pin the note to the desk. The tide would still come in.',
+  'fuse+note': 'The fuse rolls across the note. Neither opens anything that way.',
+  'fuse+screwdriver': 'Prying at a glass fuse with a screwdriver ends one way. You stop.',
+};
+
+/**
+ * Combine two pocket items. Only one pair in this room truly fits:
+ * lamp oil on the rusted brass key. Every other pair answers plainly,
+ * so experimenting costs nothing but a click.
+ */
+export function combineItems(state, first, second) {
+  const pair = [first, second].sort().join('+');
+  if (pair === 'brassKey+lampOil') {
+    if (state.keyOiled) {
+      return refuse(state, 'The key is oiled and turning sweetly already. No second coat needed.');
+    }
+    state.inventory.lampOil = false;
+    state.keyOiled = true;
+    state.combineFlash = true;
+    return progress(
+      state,
+      'Oil along the rusted teeth, worked in with a thumb. The brass key comes up clean: oiled brass key.',
+    );
+  }
+  const refusal = COMBINE_REFUSALS[pair];
+  if (refusal) return refuse(state, refusal, true);
+  return refuse(state, 'Those two have nothing to say to each other.', true);
+}
+
+/**
+ * The brass stopcock by the door. First touch reads the plate, second
+ * turn slows the water under the door once, for ninety seconds.
+ */
+export function workStopcock(state) {
+  if (state.valveTurned) {
+    return refuse(state, 'The stopcock is shut hard. It bought its minute; there is no second one.');
+  }
+  if (!state.valveExamined) {
+    state.valveExamined = true;
+    return progress(
+      state,
+      'A brass stopcock on the pipe by the door. Its plate reads: SHUT TO SLOW THE FLOOD. Once, by the look of the rust.',
+    );
+  }
+  state.valveTurned = true;
+  state.elapsed = Math.max(0, state.elapsed - STOPCOCK_SECONDS);
+  state.timeLeft = Math.max(0, TIDE_SECONDS - state.elapsed);
+  return progress(
+    state,
+    'The wheel grinds round and the water under the door slackens to a trickle. Ninety seconds bought.',
+  );
+}
+
+/** Lock 3: the chained door and its padlock. Rust first, then oil. */
 export function tryUnlockDoor(state) {
   if (state.doorUnlocked) return refuse(state, 'The chain hangs loose. Morning is right there.');
   if (!state.inventory.brassKey) {
@@ -183,10 +277,20 @@ export function tryUnlockDoor(state) {
       'A harbour chain and a padlock the size of a fist. The keyhole is brass-shaped and patient.',
     );
   }
+  if (!state.keyOiled) {
+    state.keyRustKnown = true;
+    return refuse(
+      state,
+      state.inventory.lampOil
+        ? 'The rusted key slides in, then sticks fast. Oil it first: click the lamp oil in your pockets, then the key.'
+        : 'The rusted key slides in, then sticks fast. Rust has seized its teeth. It wants oil before it will turn.',
+      true,
+    );
+  }
   state.doorUnlocked = true;
   state.screen = 'escaped';
   state.panel = null;
-  return progress(state, 'The brass key turns like it was oiled yesterday. You step out into the dawn.');
+  return progress(state, 'The oiled key turns smooth as harbour water. You step out into the dawn.');
 }
 
 /** Advance the tide. Returns 'flooded' on the tick the water wins. */
@@ -195,7 +299,6 @@ export function tickTide(state, dtSeconds) {
   state.elapsed += dtSeconds;
   state.timeLeft = Math.max(0, TIDE_SECONDS - state.elapsed);
   state.secondsSinceProgress += dtSeconds;
-  if (state.secondsSinceProgress >= HINT_STALL_SECONDS) state.hintUnlocked = true;
   if (state.keypadLockoutLeft > 0) {
     state.keypadLockoutLeft = Math.max(0, state.keypadLockoutLeft - dtSeconds);
   }
@@ -213,24 +316,90 @@ export function locksBeaten(state) {
   return [state.drawerOpen, state.safeOpen, state.doorUnlocked];
 }
 
-/** The next honest nudge, based on the first unbeaten step. */
+/** The stage the player is on, for tiered hints. First unbeaten step. */
+export function hintStage(state) {
+  if (!state.inventory.screwdriver) return 'rug';
+  if (!state.drawerOpen) return 'drawer';
+  if (!state.uvLampOn) return 'fuse';
+  if (!state.safeOpen) return 'safe';
+  if (!state.keyOiled && !state.inventory.lampOil) return 'oil';
+  if (!state.keyOiled) return 'combine';
+  if (!state.doorUnlocked) return 'door';
+  return 'done';
+}
+
+// Three levels per stage: direction, place, exact step. Written for this
+// room and no other: every level names something the player can see.
+export const HINTS = {
+  rug: [
+    'Something in this room is hidden where a clerk would kick it loose. Look low, near the desk.',
+    'The rug corner by the desk leg does not lie flat. Something flat and useful is under it.',
+    'Click the lifted rug corner, left of the desk. Take the screwdriver hiding under it.',
+  ],
+  drawer: [
+    'The drawer dial wants three harbour symbols. The room is already showing the order.',
+    'The signal-flag poster by the desk lists the symbols top to bottom, in plain sight.',
+    'Set the wheels to anchor, bell, moon, then press Try the drawer.',
+  ],
+  fuse: [
+    'The drawer gave you a fuse, and something in this room is dark that should not be.',
+    'The little lamp over the buoy painting wants that fuse. The fuse panel under the painting is screwed shut.',
+    'Open the fuse panel close-up, unscrew it with the screwdriver, then fit the glass fuse.',
+  ],
+  safe: [
+    'Under the violet lamp, the buoy painting is showing numbers it hid in lamplight.',
+    'The note said deepest first: the buoy sitting lowest under the painted tide line leads the code.',
+    `Read the buoys deepest first and the keypad code is ${SAFE_CODE}. Type it on the safe.`,
+  ],
+  oil: [
+    'The brass key is rusted stiff. A harbour office keeps something for seized metal.',
+    'Under the safe sits a crate stencilled LAMP OIL. That is the harbour answer to rust.',
+    'Click the lamp oil crate under the safe and take the can, then combine it with the key in your pockets.',
+  ],
+  combine: [
+    'You are carrying both halves of the answer: lamp oil, and a key that will not turn.',
+    'Pocket items combine. Pick one up, then click the thing it belongs on.',
+    'Click the lamp oil slot, then click the rusty brass key slot. Then take the oiled key to the door.',
+  ],
+  door: [
+    'The oiled key and the padlock on the chain are the last pair in the room.',
+    'Click the chained door on the right. Water, chain, key: finish it.',
+    'Open the door close-up and press Turn the oiled key.',
+  ],
+  done: [
+    'You are already out. Enjoy the dawn.',
+    'You are already out. Enjoy the dawn.',
+    'You are already out. Enjoy the dawn.',
+  ],
+};
+
+/**
+ * Take the next hint for the current stage. Levels deepen per stage and
+ * stay deep; hintsUsed counts each new level revealed, so the end screen
+ * can say honestly what the escape cost.
+ */
+export function takeHint(state) {
+  const stage = hintStage(state);
+  const shown = state.hintLevels[stage] || 0;
+  const level = Math.min(shown + 1, 3);
+  if (level > shown) {
+    state.hintLevels[stage] = level;
+    state.hintsUsed += 1;
+  }
+  let text = HINTS[stage][level - 1];
+  if (!state.valveTurned && state.timeLeft <= 180 && stage !== 'done') {
+    text += ' And the stopcock by the door still waits, if the water is winning.';
+  }
+  const message = `Hint ${level}/3: ${text}`;
+  state.message = message;
+  return { ok: true, message, stage, level };
+}
+
+/** Peek at the deepest hint shown for the current stage, without counting. */
 export function nextHint(state) {
-  if (!state.inventory.screwdriver) {
-    return 'Hint: the rug corner by the desk leg does not lie flat. Something is under it.';
-  }
-  if (!state.drawerOpen) {
-    return 'Hint: the signal-flag poster lists three harbour symbols top to bottom. The drawer dial wants that order.';
-  }
-  if (!state.uvLampOn) {
-    return 'Hint: the fuse belongs in the panel under the painting. The screwdriver opens it.';
-  }
-  if (!state.safeOpen) {
-    return 'Hint: under the violet lamp the painting shows numbered buoys. The safe code reads them deepest first.';
-  }
-  if (!state.doorUnlocked) {
-    return 'Hint: the brass key fits the padlock on the door chain. Nearly there.';
-  }
-  return 'Hint: you are already out. Enjoy the dawn.';
+  const stage = hintStage(state);
+  const level = Math.max(1, state.hintLevels[stage] || 0);
+  return `Hint ${level}/3: ${HINTS[stage][level - 1]}`;
 }
 
 export function formatClock(totalSeconds) {

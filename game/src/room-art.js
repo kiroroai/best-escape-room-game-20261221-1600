@@ -5,8 +5,8 @@
 // frame: drawer dial, signal poster, buoy painting, fuse panel, wall safe
 // with its keypad, and the chained door.
 
-import { PAINTED_BUOYS, formatClock, locksBeaten } from './puzzles.js';
-import { drawScrewdriverIcon } from './inventory.js';
+import { PAINTED_BUOYS, formatClock, hintStage, locksBeaten } from './puzzles.js';
+import { drawLampOilIcon, drawScrewdriverIcon } from './inventory.js';
 
 export const PALETTE = {
   wall: '#173f3a',
@@ -30,6 +30,8 @@ export const ROOM_HOTSPOTS = [
   { id: 'door', label: 'chained door', x: 1088, y: 80, w: 160, h: 460 },
   { id: 'poster', label: 'signal flag poster', x: 336, y: 92, w: 204, h: 248 },
   { id: 'painting', label: 'buoy painting', x: 608, y: 92, w: 244, h: 204 },
+  { id: 'oilcrate', label: 'lamp oil crate', x: 846, y: 484, w: 142, h: 82 },
+  { id: 'valve', label: 'brass stopcock', x: 988, y: 424, w: 76, h: 122 },
   { id: 'window', label: 'rainy window', x: 80, y: 92, w: 238, h: 258 },
   { id: 'clock', label: 'wall clock', x: 540, y: 100, w: 64, h: 64 },
   { id: 'desk', label: 'harbour ledger', x: 452, y: 398, w: 196, h: 52 },
@@ -882,17 +884,79 @@ function drawFloorAndRug(ctx, state, time) {
   ctx.beginPath();
   ctx.ellipse(728, dripY, 2.4, 4, 0, 0, Math.PI * 2);
   ctx.fill();
-  // crate of lamp oil under the safe, foreground weight on the right
+  // crate of lamp oil under the safe, foreground weight on the right.
+  // The full can sits on top until taken: rust's answer, in plain sight.
   rect(ctx, 852, 492, 128, 66, '#5a3a20');
   ctx.strokeStyle = '#2c1c10';
   ctx.lineWidth = 3;
   ctx.strokeRect(852, 492, 128, 66);
   line(ctx, 852, 514, 980, 514, '#2c1c10', 2.5);
   line(ctx, 852, 536, 980, 536, '#2c1c10', 2.5);
-  ctx.fillStyle = 'rgba(232,220,192,0.75)';
+  ctx.fillStyle = 'rgba(232,220,192,0.85)';
   ctx.font = '700 15px Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText('LAMP OIL', 916, 530);
+  ctx.fillText('LAMP OIL', 900, 530);
+  ctx.textAlign = 'left';
+  if (!state.inventory.lampOil && !state.keyOiled) {
+    drawLampOilIcon(ctx, 952, 470, 0.92);
+  } else {
+    // straw poking from the opened crate, can gone
+    ctx.strokeStyle = 'rgba(201,151,63,0.8)';
+    ctx.lineWidth = 2;
+    for (const [sx, tilt] of [[938, -8], [950, 2], [962, 9]]) {
+      ctx.beginPath();
+      ctx.moveTo(sx, 494);
+      ctx.lineTo(sx + tilt, 472);
+      ctx.stroke();
+    }
+  }
+  drawStopcock(ctx, state);
+}
+
+/**
+ * The brass stopcock on the pipe by the door: one turn slows the flood.
+ * The wheel sits turned once used, and its plate names the job.
+ */
+function drawStopcock(ctx, state) {
+  const pipeX = 1024;
+  // vertical pipe from wainscot to floor, elbow into the wall
+  rect(ctx, pipeX - 9, 428, 18, 118, '#5a646a');
+  rect(ctx, pipeX - 9, 428, 6, 118, '#7d8a86');
+  rect(ctx, pipeX - 15, 440, 30, 10, '#39424a');
+  rect(ctx, pipeX - 15, 524, 30, 10, '#39424a');
+  // valve body and wheel
+  const cx = pipeX;
+  const cy = 484;
+  ctx.fillStyle = '#8a5a20';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(state.valveTurned ? 0.9 : 0.15);
+  ctx.strokeStyle = state.valveTurned ? '#a87c2e' : '#c9973f';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(0, 0, 27, 0, Math.PI * 2);
+  ctx.stroke();
+  for (let i = 0; i < 4; i += 1) {
+    const angle = (i * Math.PI) / 2;
+    line(ctx, 0, 0, Math.cos(angle) * 27, Math.sin(angle) * 27, ctx.strokeStyle, 5);
+  }
+  ctx.restore();
+  ctx.fillStyle = '#6e4f16';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+  ctx.fill();
+  // plate naming the job, readable before the note is even found
+  rect(ctx, cx - 38, 416, 76, 20, PALETTE.paper);
+  ctx.strokeStyle = '#a08c60';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(cx - 38, 416, 76, 20);
+  ctx.fillStyle = PALETTE.ink;
+  ctx.font = '700 11.5px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(state.valveTurned ? 'SHUT: SLOWED' : 'STOPCOCK', cx, 430);
   ctx.textAlign = 'left';
 }
 
@@ -943,31 +1007,48 @@ export function drawHud(ctx, state, muted) {
   ctx.textAlign = 'left';
 }
 
-/** Message line above the inventory, with the hint button when it appears. */
-export function drawMessageLine(ctx, state) {
+/**
+ * Message line above the inventory. The hint button is always there in
+ * the room: three levels deep per stage, and its three pips show how
+ * deep the current stage's hints have gone.
+ */
+export function drawMessageLine(ctx, state, focusId) {
   ctx.fillStyle = 'rgba(8,24,22,0.88)';
   ctx.fillRect(0, 568, 1280, 44);
   ctx.fillStyle = PALETTE.paper;
   ctx.font = '17px Georgia, serif';
   ctx.textAlign = 'left';
-  const maxWidth = state.hintUnlocked ? 1030 : 1220;
   let text = state.message;
-  while (ctx.measureText(text).width > maxWidth && text.length > 4) {
+  while (ctx.measureText(text).width > 1024 && text.length > 4) {
     text = `${text.slice(0, -2)}…`;
   }
   ctx.fillText(text, 28, 597);
-  if (state.hintUnlocked && state.screen === 'room') {
+  if (state.screen === 'room') {
     ctx.fillStyle = '#1d5a52';
     ctx.beginPath();
     ctx.roundRect(HINT_BUTTON.x, HINT_BUTTON.y, HINT_BUTTON.w, HINT_BUTTON.h, 6);
     ctx.fill();
     ctx.strokeStyle = PALETTE.amber;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = focusId === 'hint' ? 3.5 : 1.5;
     ctx.stroke();
     ctx.fillStyle = PALETTE.amber;
     ctx.font = '700 15px Georgia, serif';
     ctx.textAlign = 'center';
-    ctx.fillText('HINT', HINT_BUTTON.x + HINT_BUTTON.w / 2, HINT_BUTTON.y + 21);
+    ctx.fillText('HINT', HINT_BUTTON.x + 38, HINT_BUTTON.y + 21);
+    // level pips: filled means that depth of hint has been shown
+    const shown = state.hintLevels[hintStage(state)] || 0;
+    for (let i = 0; i < 3; i += 1) {
+      ctx.beginPath();
+      ctx.arc(HINT_BUTTON.x + 74 + i * 15, HINT_BUTTON.y + 16, 4.5, 0, Math.PI * 2);
+      if (i < shown) {
+        ctx.fillStyle = PALETTE.amber;
+        ctx.fill();
+      } else {
+        ctx.strokeStyle = 'rgba(255,184,77,0.65)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
     ctx.textAlign = 'left';
   }
 }

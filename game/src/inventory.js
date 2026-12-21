@@ -1,13 +1,23 @@
 // inventory.js: the bar along the bottom of the frame and the item icons
 // drawn inside it. Icons are plain canvas shapes, big enough to name at a
-// glance: screwdriver, glass fuse, folded note, brass key.
+// glance: screwdriver, glass fuse, folded note, lamp oil can, brass key.
+// The key wears its state: rust spots until the oil combine, then a clean
+// shine and an oil drop. Clicking one item selects it; clicking a second
+// combines them, and the bar says so.
 
 export const INVENTORY_SLOTS = [
   { key: 'screwdriver', label: 'screwdriver' },
   { key: 'fuse', label: 'glass fuse' },
   { key: 'note', label: 'harbour note' },
+  { key: 'lampOil', label: 'lamp oil' },
   { key: 'brassKey', label: 'brass key' },
 ];
+
+/** The label a slot wears right now: the key is rusty until it is oiled. */
+export function slotLabel(slot, state) {
+  if (slot.key === 'brassKey') return state.keyOiled ? 'oiled brass key' : 'rusty brass key';
+  return slot.label;
+}
 
 const SLOT_W = 150;
 const SLOT_H = 74;
@@ -122,13 +132,13 @@ export function drawNoteIcon(ctx, cx, cy, scale = 1) {
   ctx.restore();
 }
 
-export function drawBrassKeyIcon(ctx, cx, cy, scale = 1) {
+export function drawBrassKeyIcon(ctx, cx, cy, scale = 1, oiled = false) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(scale, scale);
   ctx.rotate(0.5);
-  ctx.strokeStyle = '#c9973f';
-  ctx.fillStyle = '#c9973f';
+  ctx.strokeStyle = oiled ? '#e0b45c' : '#a87c2e';
+  ctx.fillStyle = oiled ? '#e0b45c' : '#a87c2e';
   ctx.lineWidth = 6;
   // bow
   ctx.beginPath();
@@ -140,21 +150,98 @@ export function drawBrassKeyIcon(ctx, cx, cy, scale = 1) {
   ctx.fillRect(2, -7, 6, 14);
   ctx.fillRect(20, 3, 6, 12);
   ctx.fillRect(29, 3, 6, 9);
+  if (oiled) {
+    // clean shine along the shaft, one oil drop on the teeth
+    ctx.strokeStyle = 'rgba(255,240,200,0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-10, -2);
+    ctx.lineTo(26, -2);
+    ctx.stroke();
+    ctx.fillStyle = '#ffb84d';
+    ctx.beginPath();
+    ctx.ellipse(26, 17, 3.4, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // rust: orange-brown blotches eating the teeth and bow
+    ctx.fillStyle = '#9a4a1e';
+    for (const [rx, ry, rr] of [[-30, -6, 4.5], [-18, 8, 3.5], [4, 4, 4], [22, 10, 4.5], [31, 7, 3.6], [12, -3, 3]]) {
+      ctx.beginPath();
+      ctx.arc(rx, ry, rr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(154,74,30,0.65)';
+    for (const [rx, ry, rr] of [[-24, 2, 3], [16, 2, 2.6], [26, -2, 2.4]]) {
+      ctx.beginPath();
+      ctx.arc(rx, ry, rr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
   ctx.restore();
+}
+
+export function drawLampOilIcon(ctx, cx, cy, scale = 1) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  // tin can body with a stencilled band
+  ctx.fillStyle = '#7d8a86';
+  roundedRect(ctx, -17, -8, 34, 34, 4);
+  ctx.fill();
+  ctx.strokeStyle = '#39424a';
+  ctx.lineWidth = 2;
+  roundedRect(ctx, -17, -8, 34, 34, 4);
+  ctx.stroke();
+  ctx.fillStyle = '#e8dcc0';
+  ctx.fillRect(-17, 4, 34, 13);
+  ctx.fillStyle = '#14201e';
+  ctx.font = '700 10px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('OIL', 0, 14);
+  // conical top and thin spout, the harbour oil can shape
+  ctx.fillStyle = '#5a646a';
+  ctx.beginPath();
+  ctx.moveTo(-17, -8);
+  ctx.lineTo(-6, -20);
+  ctx.lineTo(8, -20);
+  ctx.lineTo(17, -8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#39424a';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(6, -19);
+  ctx.lineTo(24, -30);
+  ctx.stroke();
+  ctx.fillStyle = '#ffb84d';
+  ctx.beginPath();
+  ctx.ellipse(27, -27, 2.8, 4.2, 0.4, 0, Math.PI * 2);
+  ctx.fill();
+  // handle
+  ctx.strokeStyle = '#39424a';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(-19, 8, 9, Math.PI * 0.5, Math.PI * 1.5);
+  ctx.stroke();
+  ctx.restore();
+  ctx.textAlign = 'left';
 }
 
 const ICON_DRAWERS = {
   screwdriver: drawScrewdriverIcon,
   fuse: drawFuseIcon,
   note: drawNoteIcon,
+  lampOil: drawLampOilIcon,
   brassKey: drawBrassKeyIcon,
 };
 
 /**
- * Draw the inventory bar. `hoverKey` brightens a slot; empty slots keep a
- * faint outline so the player can see what the room still owes them.
+ * Draw the inventory bar. `hoverKey` brightens a slot, the selected item
+ * (picked up to combine) wears a solid amber ring and a tag saying what
+ * to click next, and a fresh combine flashes the key slot. Empty slots
+ * keep a faint outline so the player sees what the room still owes them.
  */
-export function drawInventoryBar(ctx, state, hoverKey) {
+export function drawInventoryBar(ctx, state, hoverKey, focusKey) {
   ctx.fillStyle = '#0c2220';
   ctx.fillRect(0, 612, 1280, 108);
   ctx.fillStyle = '#c9973f';
@@ -163,27 +250,65 @@ export function drawInventoryBar(ctx, state, hoverKey) {
   ctx.fillStyle = '#e8dcc0';
   ctx.font = '600 15px Georgia, serif';
   ctx.textAlign = 'left';
-  ctx.fillText('IN YOUR POCKETS', 36, 648);
-  ctx.fillStyle = 'rgba(232,220,192,0.55)';
+  ctx.fillText('IN YOUR POCKETS', 36, 644);
+  ctx.fillStyle = 'rgba(232,220,192,0.62)';
   ctx.font = '13px Georgia, serif';
-  ctx.fillText('click an item to look at it', 36, 672);
+  ctx.fillText('click an item, then another', 36, 666);
+  ctx.fillText('item to combine them', 36, 684);
 
   INVENTORY_SLOTS.forEach((slot, index) => {
     const rect = inventorySlotRect(index);
     const held = state.inventory[slot.key];
-    ctx.fillStyle = held ? '#173f3a' : 'rgba(23,63,58,0.35)';
+    const selected = held && state.selectedItem === slot.key;
+    const focused = held && focusKey === slot.key;
+    ctx.fillStyle = selected ? '#1d5a52' : held ? '#173f3a' : 'rgba(23,63,58,0.35)';
     roundedRect(ctx, rect.x, rect.y, rect.w, rect.h, 8);
     ctx.fill();
-    ctx.strokeStyle = hoverKey === slot.key && held ? '#ffb84d' : 'rgba(201,151,63,0.55)';
-    ctx.lineWidth = hoverKey === slot.key && held ? 2.5 : 1.5;
+    if (selected || focused) {
+      ctx.strokeStyle = '#ffb84d';
+      ctx.lineWidth = 3.5;
+    } else if (hoverKey === slot.key && held) {
+      ctx.strokeStyle = '#ffb84d';
+      ctx.lineWidth = 2.5;
+    } else {
+      ctx.strokeStyle = 'rgba(201,151,63,0.55)';
+      ctx.lineWidth = 1.5;
+    }
     roundedRect(ctx, rect.x, rect.y, rect.w, rect.h, 8);
     ctx.stroke();
     if (held) {
-      ICON_DRAWERS[slot.key](ctx, rect.x + rect.w / 2, rect.y + 30, 0.95);
-      ctx.fillStyle = '#e8dcc0';
+      if (slot.key === 'brassKey') {
+        drawBrassKeyIcon(ctx, rect.x + rect.w / 2, rect.y + 30, 0.95, state.keyOiled);
+      } else {
+        ICON_DRAWERS[slot.key](ctx, rect.x + rect.w / 2, rect.y + 30, 0.95);
+      }
+      ctx.fillStyle = selected ? '#ffb84d' : '#e8dcc0';
       ctx.font = '600 14px Georgia, serif';
       ctx.textAlign = 'center';
-      ctx.fillText(slot.label, rect.x + rect.w / 2, rect.y + 64);
+      ctx.fillText(slotLabel(slot, state), rect.x + rect.w / 2, rect.y + 64);
+      if (selected) {
+        // tag above the slot: the combine is half done, say what is next
+        ctx.fillStyle = '#ffb84d';
+        roundedRect(ctx, rect.x + 14, rect.y - 26, rect.w - 28, 22, 6);
+        ctx.fill();
+        ctx.fillStyle = '#14201e';
+        ctx.font = '700 12.5px Georgia, serif';
+        ctx.fillText('now click its pair', rect.x + rect.w / 2, rect.y - 11);
+      }
+      if (slot.key === 'brassKey' && state.combineFlash) {
+        ctx.strokeStyle = 'rgba(255,184,77,0.9)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 5]);
+        roundedRect(ctx, rect.x - 6, rect.y - 6, rect.w + 12, rect.h + 12, 10);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#ffb84d';
+        roundedRect(ctx, rect.x + 30, rect.y - 26, rect.w - 60, 22, 6);
+        ctx.fill();
+        ctx.fillStyle = '#14201e';
+        ctx.font = '700 12.5px Georgia, serif';
+        ctx.fillText('combined: oiled', rect.x + rect.w / 2, rect.y - 11);
+      }
     } else {
       ctx.fillStyle = 'rgba(232,220,192,0.28)';
       ctx.font = '600 14px Georgia, serif';

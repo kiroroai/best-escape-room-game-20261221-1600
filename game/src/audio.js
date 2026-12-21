@@ -115,6 +115,25 @@ export const sounds = {
   splash() {
     noiseBurst({ seconds: 0.5, volume: 0.2, lowpass: 700 });
   },
+  // oil worked into rust: a squeak that gives up, then a clean click
+  oilCombine() {
+    tone({ frequency: 1900, endFrequency: 1100, seconds: 0.16, type: 'sine', volume: 0.1 });
+    tone({ frequency: 1500, endFrequency: 900, seconds: 0.12, type: 'sine', volume: 0.08, delay: 0.14 });
+    noiseBurst({ seconds: 0.05, volume: 0.16, lowpass: 3200, delay: 0.3 });
+    tone({ frequency: 1046, seconds: 0.22, type: 'triangle', volume: 0.13, delay: 0.34 });
+  },
+  // two pocket items that do not belong together: a dull clink
+  combineRefuse() {
+    noiseBurst({ seconds: 0.06, volume: 0.14, lowpass: 1500 });
+    tone({ frequency: 320, endFrequency: 210, seconds: 0.14, type: 'triangle', volume: 0.12 });
+  },
+  // the stopcock grinding round, water easing off
+  valveGrind() {
+    for (let i = 0; i < 6; i += 1) {
+      noiseBurst({ seconds: 0.09, volume: 0.12, lowpass: 900, delay: i * 0.13 });
+    }
+    tone({ frequency: 180, endFrequency: 90, seconds: 0.8, type: 'sine', volume: 0.14, delay: 0.1 });
+  },
   dawnChime() {
     [523, 659, 784].forEach((frequency, i) => {
       tone({ frequency, seconds: 0.7, type: 'triangle', volume: 0.12, delay: i * 0.18 });

@@ -3,7 +3,13 @@
 // is on screen: poster next to dial, painting next to keypad.
 
 import { drawBuoyPainting, drawHarbourSymbol, drawPadlock, drawSignalPoster, PALETTE } from './room-art.js';
-import { drawBrassKeyIcon, drawFuseIcon, drawNoteIcon, drawScrewdriverIcon } from './inventory.js';
+import {
+  drawBrassKeyIcon,
+  drawFuseIcon,
+  drawLampOilIcon,
+  drawNoteIcon,
+  drawScrewdriverIcon,
+} from './inventory.js';
 import { formatClock } from './puzzles.js';
 
 const CARD = { x: 190, y: 88, w: 900, h: 460 };
@@ -57,14 +63,12 @@ export function panelButtons(state) {
     buttons.push({ id: 'workFuse', label, x: 490, y: 452, w: 300, h: 52 });
   }
   if (state.panel === 'door' && !state.doorUnlocked) {
-    buttons.push({
-      id: 'unlockDoor',
-      label: state.inventory.brassKey ? 'Turn the brass key' : 'Rattle the chain',
-      x: 490,
-      y: 452,
-      w: 300,
-      h: 52,
-    });
+    const label = !state.inventory.brassKey
+      ? 'Rattle the chain'
+      : state.keyOiled
+        ? 'Turn the oiled key'
+        : 'Force the rusty key';
+    buttons.push({ id: 'unlockDoor', label, x: 490, y: 452, w: 300, h: 52 });
   }
   return buttons;
 }
@@ -238,7 +242,7 @@ function drawNotePanel(ctx) {
   ctx.lineWidth = 2;
   ctx.strokeRect(-250, -168, 500, 336);
   ctx.fillStyle = PALETTE.ink;
-  ctx.font = 'italic 21px Georgia, serif';
+  ctx.font = 'italic 20px Georgia, serif';
   const lines = [
     'Night clerk,',
     '',
@@ -246,13 +250,14 @@ function drawNotePanel(ctx) {
     'wants a fresh fuse. The safe',
     'takes the buoys deepest first.',
     '',
-    'Brass key stays in the safe',
-    'until the chain comes off.',
-    'Do not let the tide take the ledger.',
+    'The brass key in the safe will',
+    'be rusty. Oil it before the chain.',
+    'If she rises fast, the stopcock',
+    'by the door buys a minute. Once.',
     '',
     'E. Vane, harbourmaster',
   ];
-  lines.forEach((text, i) => ctx.fillText(text, -208, -116 + i * 30));
+  lines.forEach((text, i) => ctx.fillText(text, -208, -130 + i * 26));
   ctx.fillStyle = PALETTE.sealRed;
   ctx.beginPath();
   ctx.arc(196, 122, 26, 0, Math.PI * 2);
@@ -328,16 +333,33 @@ function drawDoorPanel(ctx, state) {
   }
   drawPadlock(ctx, 640, 300, 2.1, state.doorUnlocked);
   if (state.inventory.brassKey && !state.doorUnlocked) {
-    drawBrassKeyIcon(ctx, 800, 372, 1.5);
+    drawBrassKeyIcon(ctx, 812, 360, 1.5, state.keyOiled);
+    ctx.fillStyle = state.keyOiled ? PALETTE.amber : '#e0685c';
+    ctx.font = '700 16px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(state.keyOiled ? 'oiled: ready to turn' : 'rusty: will not turn', 812, 416);
+    ctx.textAlign = 'left';
+    if (state.inventory.lampOil && !state.keyOiled) {
+      drawLampOilIcon(ctx, 468, 360, 1.3);
+      ctx.fillStyle = PALETTE.paper;
+      ctx.font = '700 16px Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('lamp oil', 468, 416);
+      ctx.textAlign = 'left';
+    }
   }
   caption(
     ctx,
-    state.inventory.brassKey
-      ? 'The brass key from the safe matches this padlock. One turn and the chain falls.'
-      : 'A harbour chain, a fist-sized padlock, and water worrying at the threshold. The key is somewhere in this room.',
-    380,
-    440,
-    520,
+    !state.inventory.brassKey
+      ? 'A harbour chain, a fist-sized padlock, water at the threshold. The key is in this room.'
+      : state.keyOiled
+        ? 'Oil worked into the teeth, rust gone. One turn and the chain falls.'
+        : state.inventory.lampOil
+          ? 'Seized with rust, and you carry lamp oil. Combine them in your pockets: oil, then key.'
+          : 'Seized with rust. It wants oil first, and this harbour office stores oil somewhere.',
+    260,
+    438,
+    760,
   );
 }
 
@@ -373,22 +395,12 @@ export function drawTitleScreen(ctx, hoverId, focusId) {
   const lines = [
     'One room. Three locks: a symbol dial, a keypad safe, a chained door.',
     'Every clue is already in the room, hidden in plain sight.',
+    'Pocket items combine: click one, then the thing it belongs on.',
     'The water under the door gives you twelve minutes.',
     '',
-    'Mouse to look and click. Tab and Enter work too. Esc closes a close-up.',
+    'Mouse to look and click. Tab and Enter work too. H asks for a hint.',
   ];
-  lines.forEach((text, i) => ctx.fillText(text, 640, 292 + i * 30));
-  // the three lock icons in a row, as a promise
-  drawHarbourSymbol(ctx, 'anchor', 540, 404, 40, PALETTE.brass);
-  ctx.fillStyle = PALETTE.brass;
-  ctx.font = '700 22px Georgia, serif';
-  ctx.fillText('·', 590, 412);
-  ctx.strokeStyle = PALETTE.brass;
-  ctx.lineWidth = 3;
-  ctx.strokeRect(622, 386, 36, 36);
-  ctx.fillStyle = PALETTE.brass;
-  ctx.fillText('·', 690, 412);
-  drawPadlock(ctx, 740, 404, 0.62, false);
+  lines.forEach((text, i) => ctx.fillText(text, 640, 282 + i * 27));
   ctx.textAlign = 'left';
   for (const button of panelButtons({ screen: 'title' })) drawButton(ctx, button, hoverId, focusId, true);
 }
@@ -412,15 +424,14 @@ export function drawEndScreen(ctx, state, hoverId, focusId) {
     ctx.fillStyle = 'rgba(232,220,192,0.88)';
     ctx.font = '19px Georgia, serif';
     ctx.fillText(`Escaped in ${formatClock(state.elapsed)} with ${formatClock(state.timeLeft)} of tide to spare.`, 520, 268);
-    ctx.fillText('Dial, keypad, chain: three locks, all read from the room.', 520, 300);
-    if (state.hintsUsed > 0) {
-      ctx.fillText(`Hints used: ${state.hintsUsed}. The ledger stayed dry.`, 520, 332);
-    } else {
-      ctx.fillText('No hints. The ledger stayed dry.', 520, 332);
-    }
-    drawScrewdriverIcon(ctx, 420, 392, 1);
-    drawNoteIcon(ctx, 520, 392, 0.95);
-    drawBrassKeyIcon(ctx, 620, 392, 1);
+    ctx.fillText('Dial, keypad, rust, chain: every answer was in the room.', 520, 300);
+    const hints = state.hintsUsed > 0 ? `Hints used: ${state.hintsUsed}` : 'No hints used';
+    const valve = state.valveTurned ? 'stopcock turned once' : 'stopcock untouched';
+    ctx.fillText(`${hints}. The ${valve}. The ledger stayed dry.`, 520, 332);
+    drawScrewdriverIcon(ctx, 370, 392, 1);
+    drawNoteIcon(ctx, 470, 392, 0.95);
+    drawLampOilIcon(ctx, 570, 392, 0.95);
+    drawBrassKeyIcon(ctx, 670, 392, 1, true);
   } else {
     ctx.fillStyle = '#bfe0e2';
     ctx.font = '700 44px Georgia, serif';
@@ -429,6 +440,7 @@ export function drawEndScreen(ctx, state, hoverId, focusId) {
     ctx.font = '19px Georgia, serif';
     ctx.fillText('Twelve minutes of harbour water, and the locks kept their secrets.', 520, 268);
     ctx.fillText('The clues are still in the room. They always were.', 520, 300);
+    ctx.fillText(state.hintsUsed > 0 ? `Hints used: ${state.hintsUsed}.` : 'No hints used.', 520, 332);
     drawNoteIcon(ctx, 640, 386, 0.95);
   }
   ctx.textAlign = 'left';

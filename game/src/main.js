@@ -4,15 +4,18 @@
 
 import {
   clearKeypadEntry,
+  combineItems,
   createGameState,
   cycleDialWheel,
   liftRugCorner,
-  nextHint,
   pressKeypadDigit,
+  takeHint,
+  takeLampOil,
   tickTide,
   tryOpenDrawer,
   tryUnlockDoor,
   workFusePanel,
+  workStopcock,
 } from './puzzles.js';
 import {
   drawHud,
@@ -23,7 +26,7 @@ import {
   ROOM_HOTSPOTS,
 } from './room-art.js';
 import { drawEndScreen, drawTitleScreen, drawZoomPanel, panelButtons } from './zoom-panels.js';
-import { drawInventoryBar, INVENTORY_SLOTS, inventorySlotRect } from './inventory.js';
+import { drawInventoryBar, INVENTORY_SLOTS, inventorySlotRect, slotLabel } from './inventory.js';
 import { isMuted, sounds, toggleMute, wakeAudio } from './audio.js';
 import { stageShot } from './shots.js';
 
@@ -68,14 +71,20 @@ function inside(point, rect) {
 /** What a press at this point would touch, as an id string. */
 function targetAt(point) {
   if (inside(point, MUTE_BUTTON)) return 'mute';
-  if (state.screen !== 'room' || state.panel) {
+  if (state.screen !== 'room') {
     const button = panelButtons(state).find((candidate) => inside(point, candidate));
     return button ? button.id : null;
   }
-  if (state.hintUnlocked && inside(point, HINT_BUTTON)) return 'hint';
+  // The pocket bar and hint button stay live under a close-up, so a
+  // combine can happen while the chained door fills the screen.
+  if (inside(point, HINT_BUTTON)) return 'hint';
   for (let i = 0; i < INVENTORY_SLOTS.length; i += 1) {
     const slot = INVENTORY_SLOTS[i];
     if (state.inventory[slot.key] && inside(point, inventorySlotRect(i))) return `item:${slot.key}`;
+  }
+  if (state.panel) {
+    const button = panelButtons(state).find((candidate) => inside(point, candidate));
+    return button ? button.id : null;
   }
   const spot = ROOM_HOTSPOTS.find((candidate) => inside(point, candidate));
   return spot ? `spot:${spot.id}` : null;
@@ -83,14 +92,16 @@ function targetAt(point) {
 
 /** Keyboard focus order follows what is on screen. */
 function focusableIds() {
-  if (state.screen !== 'room' || state.panel) {
+  if (state.screen !== 'room') {
     return panelButtons(state).map((button) => button.id);
   }
-  const ids = ROOM_HOTSPOTS.map((spot) => `spot:${spot.id}`);
+  const ids = state.panel
+    ? panelButtons(state).map((button) => button.id)
+    : ROOM_HOTSPOTS.map((spot) => `spot:${spot.id}`);
   for (const slot of INVENTORY_SLOTS) {
     if (state.inventory[slot.key]) ids.push(`item:${slot.key}`);
   }
-  if (state.hintUnlocked) ids.push('hint');
+  ids.push('hint');
   ids.push('mute');
   return ids;
 }
@@ -137,23 +148,115 @@ function examineSpot(id) {
   } else if (id === 'desk') {
     say('The tide ledger, tonight\u2019s page ruled and empty. Vane expects it dry by morning.');
     sounds.click();
+  } else if (id === 'oilcrate') {
+    const result = takeLampOil(state);
+    if (result.ok) sounds.woodClunk();
+    else sounds.click();
+  } else if (id === 'valve') {
+    const wasTurned = state.valveTurned;
+    const result = workStopcock(state);
+    if (result.ok && state.valveTurned && !wasTurned) sounds.valveGrind();
+    else sounds.click();
   }
 }
 
-function examineItem(key) {
-  if (key === 'note') {
-    state.panel = 'note';
-    sounds.click();
-  } else if (key === 'screwdriver') {
-    say('A flathead screwdriver. Four slotted screws somewhere are about to regret it.');
-    sounds.click();
-  } else if (key === 'fuse') {
-    say('A glass fuse, wire intact. Something in this room is dark that should not be.');
-    sounds.click();
-  } else if (key === 'brassKey') {
-    say('A heavy brass key. The padlock on the door chain is its obvious other half.');
-    sounds.click();
+const ITEM_PICKUP_LINES = {
+  screwdriver: 'Screwdriver in hand. Click another pocket item to combine, or the fuse panel to use it.',
+  fuse: 'Glass fuse in hand. Click another pocket item to combine, or the fuse panel to fit it.',
+  note: 'Harbour note in hand. Click it again to read, or click another item to combine.',
+  lampOil: 'Lamp oil in hand. Click the rusty brass key to oil it, or click the door padlock.',
+  brassKey: 'Rusty brass key in hand. Its teeth are seized; click the lamp oil to free them.',
+};
+
+function finishCombine(first, second) {
+  const result = combineItems(state, first, second);
+  state.selectedItem = null;
+  if (result.ok) {
+    sounds.oilCombine();
+    window.setTimeout(() => {
+      state.combineFlash = false;
+    }, 3000);
+  } else {
+    sounds.combineRefuse();
   }
+  return result;
+}
+
+/**
+ * Pocket clicks: first click picks an item up, second click on another
+ * item combines them. Clicking the held item again reads the note, or
+ * puts anything else back down.
+ */
+function pressItem(key) {
+  if (state.selectedItem && state.selectedItem !== key) {
+    finishCombine(state.selectedItem, key);
+    return;
+  }
+  if (state.selectedItem === key) {
+    state.selectedItem = null;
+    if (key === 'note') {
+      state.panel = 'note';
+    } else if (key === 'brassKey') {
+      say(
+        state.keyOiled
+          ? 'An oiled brass key, teeth clean. The padlock on the chain is its other half.'
+          : 'A heavy brass key, teeth orange with rust. It will stick in any lock like this.',
+      );
+    } else if (key === 'lampOil') {
+      say('A full can of lamp oil, thin spout. Seized metal is its whole purpose.');
+    } else if (key === 'screwdriver') {
+      say('A flathead screwdriver. Four slotted screws somewhere are about to regret it.');
+    } else if (key === 'fuse') {
+      say('A glass fuse, wire intact. Something in this room is dark that should not be.');
+    }
+    sounds.click();
+    return;
+  }
+  state.selectedItem = key;
+  say(
+    key === 'brassKey' && state.keyOiled
+      ? 'Oiled brass key in hand. Click the chained door to finish this.'
+      : ITEM_PICKUP_LINES[key],
+  );
+  sounds.click();
+}
+
+/** A held item used on a room hotspot. Returns true when it consumed the click. */
+function useSelectedOnSpot(id) {
+  const held = state.selectedItem;
+  if (!held) return false;
+  if (held === 'lampOil' && id === 'door') {
+    if (state.inventory.brassKey && !state.keyOiled) {
+      finishCombine('lampOil', 'brassKey');
+    } else {
+      state.selectedItem = null;
+      say(
+        state.keyOiled
+          ? 'The key is oiled already. Oil on the padlock chain only makes it slippery.'
+          : 'Oil on the padlock alone will not open it. The key itself wants oiling, once you hold it.',
+      );
+      sounds.combineRefuse();
+    }
+    return true;
+  }
+  if (held === 'brassKey' && id === 'door') {
+    state.selectedItem = null;
+    state.panel = 'door';
+    sounds.chainRattle();
+    return true;
+  }
+  if ((held === 'screwdriver' || held === 'fuse') && id === 'fusebox') {
+    state.selectedItem = null;
+    state.panel = 'fusebox';
+    sounds.click();
+    return true;
+  }
+  const spot = ROOM_HOTSPOTS.find((candidate) => candidate.id === id);
+  const slot = INVENTORY_SLOTS.find((candidate) => candidate.key === held);
+  state.selectedItem = null;
+  say(`The ${slotLabel(slot, state)} does nothing for the ${spot ? spot.label : 'room'}.`);
+  sounds.combineRefuse();
+  return true;
 }
 
 function pressPanelButton(id) {
@@ -205,6 +308,12 @@ function pressPanelButton(id) {
       sounds.refuseBuzz();
     }
   } else if (id === 'unlockDoor') {
+    // Oil in hand at the padlock means oil the key, not force it.
+    if (state.selectedItem === 'lampOil' && state.inventory.brassKey && !state.keyOiled) {
+      finishCombine('lampOil', 'brassKey');
+      return;
+    }
+    state.selectedItem = null;
     const result = tryUnlockDoor(state);
     if (result.ok) {
       sounds.chainRattle();
@@ -224,15 +333,14 @@ function activate(id) {
     return;
   }
   if (id === 'hint') {
-    say(nextHint(state));
-    state.hintsUsed += 1;
-    state.hintUnlocked = false;
-    state.secondsSinceProgress = 0;
+    takeHint(state);
     sounds.click();
     return;
   }
-  if (id.startsWith('spot:')) examineSpot(id.slice('spot:'.length));
-  else if (id.startsWith('item:')) examineItem(id.slice('item:'.length));
+  if (id.startsWith('spot:')) {
+    const spotId = id.slice('spot:'.length);
+    if (!useSelectedOnSpot(spotId)) examineSpot(spotId);
+  } else if (id.startsWith('item:')) pressItem(id.slice('item:'.length));
   else pressPanelButton(id);
 }
 
@@ -262,8 +370,13 @@ window.addEventListener('keydown', (event) => {
     if (state.panel) {
       state.panel = null;
       sounds.click();
+    } else if (state.selectedItem) {
+      state.selectedItem = null;
+      sounds.click();
     }
     focusId = null;
+  } else if ((event.key === 'h' || event.key === 'H') && state.screen === 'room') {
+    activate('hint');
   } else if (state.panel === 'keypad' && /^[0-9]$/.test(event.key)) {
     activate(`digit:${event.key}`);
   } else if (state.panel === 'keypad' && event.key === 'Backspace') {
@@ -272,15 +385,16 @@ window.addEventListener('keydown', (event) => {
 });
 
 function hoverLabel() {
-  if (!hoverId || state.panel || state.screen !== 'room') return null;
+  if (!hoverId || state.screen !== 'room') return null;
   if (hoverId.startsWith('spot:')) {
     const spot = ROOM_HOTSPOTS.find((candidate) => candidate.id === hoverId.slice(5));
     return spot ? spot.label : null;
   }
   if (hoverId.startsWith('item:')) {
     const slot = INVENTORY_SLOTS.find((candidate) => candidate.key === hoverId.slice(5));
-    return slot ? slot.label : null;
+    return slot ? slotLabel(slot, state) : null;
   }
+  if (hoverId === 'hint') return 'hint: three levels, press again for deeper';
   return null;
 }
 
@@ -295,9 +409,10 @@ function draw(time) {
   const roomFocus = focusId && focusId.startsWith('spot:') ? focusId.slice(5) : null;
   drawTideOfficeRoom(ctx, state, time, roomHover, roomFocus);
   drawHud(ctx, state, isMuted());
-  drawMessageLine(ctx, state);
+  drawMessageLine(ctx, state, focusId);
   const itemHover = hoverId && hoverId.startsWith('item:') ? hoverId.slice(5) : null;
-  drawInventoryBar(ctx, state, itemHover);
+  const itemFocus = focusId && focusId.startsWith('item:') ? focusId.slice(5) : null;
+  drawInventoryBar(ctx, state, itemHover, itemFocus);
 
   if (state.screen === 'title') drawTitleScreen(ctx, hoverId, focusId);
   else if (state.screen === 'escaped' || state.screen === 'flooded') drawEndScreen(ctx, state, hoverId, focusId);
