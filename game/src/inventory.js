@@ -2,8 +2,11 @@
 // drawn inside it. Icons are plain canvas shapes, big enough to name at a
 // glance: screwdriver, glass fuse, folded note, lamp oil can, brass key.
 // The key wears its state: rust spots until the oil combine, then a clean
-// shine and an oil drop. Clicking one item selects it; clicking a second
-// combines them, and the bar says so.
+// shine and an oil drop. An empty slot is a stitched canvas pocket, and a
+// spent item (fuse fitted, oil used up) stays as a pale ghost with a tick,
+// so every slot reads as a state the player caused, never a placeholder.
+// Clicking one item selects it; clicking a second combines them, and the
+// bar says so.
 
 export const INVENTORY_SLOTS = [
   { key: 'screwdriver', label: 'screwdriver' },
@@ -236,10 +239,99 @@ const ICON_DRAWERS = {
 };
 
 /**
+ * A slot with nothing in it yet: a canvas pocket, flap folded down and
+ * stitched round the edge, sagging a little in the middle. The stitching
+ * and the label say the emptiness is the point: room still owed.
+ */
+function drawEmptyPocket(ctx, rect) {
+  const cx = rect.x + rect.w / 2;
+  const top = rect.y + 9;
+  const halfW = 42;
+  const bottom = rect.y + 48;
+  // pouch body, sides bowing out then curving under
+  ctx.fillStyle = '#24463d';
+  ctx.beginPath();
+  ctx.moveTo(cx - halfW, top);
+  ctx.quadraticCurveTo(cx - halfW - 3, top + 22, cx - halfW + 10, bottom - 6);
+  ctx.quadraticCurveTo(cx, bottom + 5, cx + halfW - 10, bottom - 6);
+  ctx.quadraticCurveTo(cx + halfW + 3, top + 22, cx + halfW, top);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(201,151,63,0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  // folded flap across the mouth, darker than the body
+  ctx.fillStyle = '#17332c';
+  ctx.beginPath();
+  ctx.moveTo(cx - halfW, top);
+  ctx.lineTo(cx + halfW, top);
+  ctx.quadraticCurveTo(cx, top + 13, cx - halfW, top);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(8,24,22,0.65)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(cx - halfW, top);
+  ctx.quadraticCurveTo(cx, top + 13, cx + halfW, top);
+  ctx.stroke();
+  // stitching just inside the seam, cream thread on canvas
+  ctx.strokeStyle = 'rgba(232,220,192,0.55)';
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.moveTo(cx - halfW + 6, top + 7);
+  ctx.quadraticCurveTo(cx - halfW + 3, top + 24, cx - halfW + 14, bottom - 10);
+  ctx.quadraticCurveTo(cx, bottom - 1, cx + halfW - 14, bottom - 10);
+  ctx.quadraticCurveTo(cx + halfW - 3, top + 24, cx + halfW - 6, top + 7);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // two brass rivets pinning the flap corners
+  ctx.fillStyle = '#c9973f';
+  for (const rx of [cx - halfW + 7, cx + halfW - 7]) {
+    ctx.beginPath();
+    ctx.arc(rx, top + 5, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(232,220,192,0.62)';
+  ctx.font = 'italic 600 13.5px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('empty pocket', cx, rect.y + 64);
+}
+
+/**
+ * A slot whose item has done its job: the fuse is fitted in the panel, the
+ * oil is spent on the key. The icon stays as a pale ghost with a brass
+ * tick, so the bar keeps the story of what the player already solved.
+ */
+function drawSpentSlot(ctx, rect, slotKey, label) {
+  const cx = rect.x + rect.w / 2;
+  ctx.save();
+  ctx.globalAlpha = 0.34;
+  ICON_DRAWERS[slotKey](ctx, cx, rect.y + 30, 0.95);
+  ctx.restore();
+  // brass tick badge: done, not missing
+  ctx.fillStyle = '#c9973f';
+  ctx.beginPath();
+  ctx.arc(cx + 34, rect.y + 42, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#14201e';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(cx + 29.5, rect.y + 42);
+  ctx.lineTo(cx + 33, rect.y + 45.5);
+  ctx.lineTo(cx + 39, rect.y + 38);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(232,220,192,0.72)';
+  ctx.font = '600 14px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(label, cx, rect.y + 64);
+}
+
+/**
  * Draw the inventory bar. `hoverKey` brightens a slot, the selected item
  * (picked up to combine) wears a solid amber ring and a tag saying what
  * to click next, and a fresh combine flashes the key slot. Empty slots
- * keep a faint outline so the player sees what the room still owes them.
+ * are stitched pockets; spent items stay as ticked ghosts.
  */
 export function drawInventoryBar(ctx, state, hoverKey, focusKey) {
   ctx.fillStyle = '#0c2220';
@@ -310,11 +402,12 @@ export function drawInventoryBar(ctx, state, hoverKey, focusKey) {
         ctx.font = '700 12.5px Georgia, serif';
         ctx.fillText('combined: oiled', rect.x - 66, rect.y + 39);
       }
+    } else if (slot.key === 'fuse' && state.fuseInstalled) {
+      drawSpentSlot(ctx, rect, slot.key, 'fuse fitted');
+    } else if (slot.key === 'lampOil' && state.keyOiled) {
+      drawSpentSlot(ctx, rect, slot.key, 'oil spent');
     } else {
-      ctx.fillStyle = 'rgba(232,220,192,0.28)';
-      ctx.font = '600 14px Georgia, serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('· · ·', rect.x + rect.w / 2, rect.y + 44);
+      drawEmptyPocket(ctx, rect);
     }
   });
   ctx.textAlign = 'left';
