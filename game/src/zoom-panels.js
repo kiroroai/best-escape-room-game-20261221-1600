@@ -19,7 +19,7 @@ export function panelButtons(state) {
     return [{ id: 'begin', label: 'Begin the night shift', x: 490, y: 452, w: 300, h: 56 }];
   }
   if (state.screen === 'escaped' || state.screen === 'flooded') {
-    return [{ id: 'again', label: 'Play again', x: 520, y: 468, w: 240, h: 52 }];
+    return [{ id: 'again', label: 'Play again', x: 400, y: 468, w: 240, h: 52 }];
   }
   if (!state.panel) return [];
   const buttons = [CLOSE_BUTTON];
@@ -399,7 +399,7 @@ export function drawEndScreen(ctx, state, hoverId, focusId) {
   ctx.fillRect(0, 56, 1280, 556);
   ctx.fillStyle = 'rgba(12,34,32,0.92)';
   ctx.beginPath();
-  ctx.roundRect(340, 150, 600, 300, 12);
+  ctx.roundRect(240, 150, 560, 300, 12);
   ctx.fill();
   ctx.strokeStyle = PALETTE.brass;
   ctx.lineWidth = 2;
@@ -408,27 +408,27 @@ export function drawEndScreen(ctx, state, hoverId, focusId) {
   if (state.screen === 'escaped') {
     ctx.fillStyle = PALETTE.paper;
     ctx.font = '700 44px Georgia, serif';
-    ctx.fillText('OUT BEFORE THE TIDE', 640, 224);
+    ctx.fillText('OUT BEFORE THE TIDE', 520, 224);
     ctx.fillStyle = 'rgba(232,220,192,0.88)';
     ctx.font = '19px Georgia, serif';
-    ctx.fillText(`Escaped in ${formatClock(state.elapsed)} with ${formatClock(state.timeLeft)} of tide to spare.`, 640, 268);
-    ctx.fillText('Drawer dial, safe keypad, door chain: three locks, all read from the room.', 640, 300);
+    ctx.fillText(`Escaped in ${formatClock(state.elapsed)} with ${formatClock(state.timeLeft)} of tide to spare.`, 520, 268);
+    ctx.fillText('Dial, keypad, chain: three locks, all read from the room.', 520, 300);
     if (state.hintsUsed > 0) {
-      ctx.fillText(`Hints used: ${state.hintsUsed}. The ledger stayed dry.`, 640, 332);
+      ctx.fillText(`Hints used: ${state.hintsUsed}. The ledger stayed dry.`, 520, 332);
     } else {
-      ctx.fillText('No hints. The ledger stayed dry.', 640, 332);
+      ctx.fillText('No hints. The ledger stayed dry.', 520, 332);
     }
-    drawScrewdriverIcon(ctx, 540, 392, 1);
-    drawNoteIcon(ctx, 640, 392, 0.95);
-    drawBrassKeyIcon(ctx, 740, 392, 1);
+    drawScrewdriverIcon(ctx, 420, 392, 1);
+    drawNoteIcon(ctx, 520, 392, 0.95);
+    drawBrassKeyIcon(ctx, 620, 392, 1);
   } else {
     ctx.fillStyle = '#bfe0e2';
     ctx.font = '700 44px Georgia, serif';
-    ctx.fillText('THE TIDE TOOK THE OFFICE', 640, 224);
+    ctx.fillText('THE TIDE TOOK THE OFFICE', 520, 224);
     ctx.fillStyle = 'rgba(232,220,192,0.88)';
     ctx.font = '19px Georgia, serif';
-    ctx.fillText('Twelve minutes of harbour water, and the locks kept their secrets.', 640, 268);
-    ctx.fillText('The clues are still in the room. They always were.', 640, 300);
+    ctx.fillText('Twelve minutes of harbour water, and the locks kept their secrets.', 520, 268);
+    ctx.fillText('The clues are still in the room. They always were.', 520, 300);
     drawNoteIcon(ctx, 640, 386, 0.95);
   }
   ctx.textAlign = 'left';

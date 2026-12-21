@@ -28,10 +28,10 @@ export const ROOM_HOTSPOTS = [
   { id: 'fusebox', label: 'fuse panel', x: 660, y: 326, w: 140, h: 112 },
   { id: 'safe', label: 'wall safe keypad', x: 880, y: 106, w: 176, h: 224 },
   { id: 'door', label: 'chained door', x: 1088, y: 80, w: 160, h: 460 },
-  { id: 'poster', label: 'signal flag poster', x: 348, y: 92, w: 176, h: 248 },
+  { id: 'poster', label: 'signal flag poster', x: 336, y: 92, w: 204, h: 248 },
   { id: 'painting', label: 'buoy painting', x: 608, y: 92, w: 244, h: 204 },
   { id: 'window', label: 'rainy window', x: 80, y: 92, w: 238, h: 258 },
-  { id: 'clock', label: 'wall clock', x: 518, y: 94, w: 76, h: 76 },
+  { id: 'clock', label: 'wall clock', x: 540, y: 100, w: 64, h: 64 },
   { id: 'desk', label: 'harbour ledger', x: 452, y: 398, w: 196, h: 52 },
 ];
 
@@ -82,7 +82,7 @@ export function drawHarbourSymbol(ctx, name, cx, cy, size, color) {
   } else if (name === 'moon') {
     ctx.beginPath();
     ctx.arc(0, 0, s * 0.85, Math.PI * 0.32, Math.PI * 1.68);
-    ctx.quadraticCurveTo(s * 0.55, 0, Math.cos(Math.PI * 0.32) * s * 0.85, Math.sin(Math.PI * 0.32) * s * 0.85);
+    ctx.quadraticCurveTo(-s * 0.08, 0, Math.cos(Math.PI * 0.32) * s * 0.85, Math.sin(Math.PI * 0.32) * s * 0.85);
     ctx.closePath();
     ctx.fill();
   } else if (name === 'bell') {
@@ -151,11 +151,16 @@ export function drawSignalPoster(ctx, x, y, w, h) {
     ctx.closePath();
     ctx.fill();
     rect(ctx, flagX, rowY + flagH * 0.42, flagW * 0.9, flagH * 0.16, row.stripe);
-    drawHarbourSymbol(ctx, row.symbol, x + w * 0.62, rowY + flagH / 2, h * 0.15, PALETTE.ink);
+    drawHarbourSymbol(ctx, row.symbol, x + w * 0.52, rowY + flagH / 2, h * 0.15, PALETTE.ink);
     ctx.fillStyle = PALETTE.ink;
-    ctx.font = `700 ${Math.round(w * 0.1)}px Georgia, serif`;
+    let wordSize = Math.round(w * 0.1);
+    ctx.font = `700 ${wordSize}px Georgia, serif`;
+    while (ctx.measureText(row.word).width > w * 0.32 && wordSize > 8) {
+      wordSize -= 1;
+      ctx.font = `700 ${wordSize}px Georgia, serif`;
+    }
     ctx.textAlign = 'left';
-    ctx.fillText(row.word, x + w * 0.74, rowY + flagH / 2 + w * 0.035);
+    ctx.fillText(row.word, x + w * 0.64, rowY + flagH / 2 + wordSize * 0.36);
     ctx.textAlign = 'center';
   });
   ctx.fillStyle = 'rgba(20,32,30,0.6)';
@@ -230,7 +235,7 @@ export function drawBuoyPainting(ctx, x, y, w, h, uvOn, detailed = false) {
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = 'rgba(232,220,192,0.9)';
-    const bandY = bodyTop + bodyH * 0.42;
+    const bandY = bodyTop + bodyH * 0.6;
     ctx.beginPath();
     ctx.moveTo(bx - bodyW * 0.42, bandY + bodyH * 0.18);
     ctx.lineTo(bx - bodyW * 0.37, bandY);
@@ -252,7 +257,7 @@ export function drawBuoyPainting(ctx, x, y, w, h, uvOn, detailed = false) {
       ctx.shadowBlur = 0;
       ctx.fillStyle = 'rgba(217,242,255,0.07)';
     }
-    ctx.fillText(String(buoy.number), bx, bodyTop + bodyH * 0.62);
+    ctx.fillText(String(buoy.number), bx, bodyTop + bodyH * 0.46);
     ctx.shadowBlur = 0;
   });
   if (uvOn) {
@@ -289,7 +294,7 @@ function drawWindow(ctx, time, dawn) {
   ctx.fill();
   ctx.fillStyle = dawn ? 'rgba(125,148,168,0.8)' : 'rgba(13,27,38,0.85)';
   ctx.beginPath();
-  ctx.ellipse(x + 150, y + 44, 44, 13, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + 146, y + 70, 46, 11, 0, 0, Math.PI * 2);
   ctx.fill();
   // harbour water and a far lighthouse
   const seaY = y + h * 0.68;
@@ -346,24 +351,24 @@ function drawWindow(ctx, time, dawn) {
 }
 
 function drawClock(ctx) {
-  const cx = 556;
+  const cx = 572;
   const cy = 132;
   ctx.fillStyle = PALETTE.wood;
   ctx.beginPath();
-  ctx.arc(cx, cy, 38, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 30, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = PALETTE.paper;
   ctx.beginPath();
-  ctx.arc(cx, cy, 32, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 25, 0, Math.PI * 2);
   ctx.fill();
   for (let i = 0; i < 12; i += 1) {
     const angle = (i * Math.PI) / 6;
     line(
       ctx,
-      cx + Math.sin(angle) * 26,
-      cy - Math.cos(angle) * 26,
-      cx + Math.sin(angle) * 30,
-      cy - Math.cos(angle) * 30,
+      cx + Math.sin(angle) * 20,
+      cy - Math.cos(angle) * 20,
+      cx + Math.sin(angle) * 23,
+      cy - Math.cos(angle) * 23,
       PALETTE.ink,
       2,
     );
@@ -371,8 +376,8 @@ function drawClock(ctx) {
   // 11:47, thirteen minutes to midnight and the top of the tide
   const hourAngle = ((11 + 47 / 60) / 12) * Math.PI * 2;
   const minuteAngle = (47 / 60) * Math.PI * 2;
-  line(ctx, cx, cy, cx + Math.sin(hourAngle) * 17, cy - Math.cos(hourAngle) * 17, PALETTE.ink, 4);
-  line(ctx, cx, cy, cx + Math.sin(minuteAngle) * 26, cy - Math.cos(minuteAngle) * 26, PALETTE.ink, 3);
+  line(ctx, cx, cy, cx + Math.sin(hourAngle) * 13, cy - Math.cos(hourAngle) * 13, PALETTE.ink, 4);
+  line(ctx, cx, cy, cx + Math.sin(minuteAngle) * 20, cy - Math.cos(minuteAngle) * 20, PALETTE.ink, 3);
   ctx.fillStyle = PALETTE.sealRed;
   ctx.beginPath();
   ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
@@ -656,19 +661,30 @@ function drawDesk(ctx, state, time) {
   ctx.lineWidth = 3;
   ctx.strokeRect(dx, dy, dw, dh);
   if (state.drawerOpen) {
-    // pulled-out drawer box, empty
-    ctx.fillStyle = '#6b4426';
-    ctx.beginPath();
-    ctx.moveTo(dx, dy + dh);
-    ctx.lineTo(dx + 26, dy + dh + 26);
-    ctx.lineTo(dx + dw - 26, dy + dh + 26);
-    ctx.lineTo(dx + dw, dy + dh);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = 'rgba(232,220,192,0.65)';
-    ctx.font = 'italic 14px Georgia, serif';
+    // pulled-out drawer: dark interior above, dial front still facing you
+    ctx.fillStyle = 'rgba(232,220,192,0.5)';
+    ctx.font = 'italic 13px Georgia, serif';
     ctx.textAlign = 'center';
-    ctx.fillText('drawer open', dx + dw / 2, dy + 46);
+    ctx.fillText('drawer open, fuse and note taken', dx + dw / 2, dy + 20);
+    ctx.fillStyle = '#5a3a20';
+    ctx.fillRect(dx + 10, dy + 30, dw - 20, dh - 22);
+    ctx.strokeStyle = '#2c1c10';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(dx + 10, dy + 30, dw - 20, dh - 22);
+    state.dial.forEach((symbol, i) => {
+      const cx = dx + 62 + i * 84;
+      const cy = dy + 59;
+      ctx.fillStyle = '#2c1c10';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 19, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.brass;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 19, 0, Math.PI * 2);
+      ctx.stroke();
+      drawHarbourSymbol(ctx, symbol, cx, cy, 24, PALETTE.paper);
+    });
     ctx.textAlign = 'left';
   } else {
     ctx.fillStyle = PALETTE.paper;
@@ -713,12 +729,12 @@ function drawDesk(ctx, state, time) {
   rect(ctx, 104, 428, 560, 5, '#7d5430');
   // ledger, letter with wax seal, ink bottle
   ctx.save();
-  ctx.translate(500, 420);
+  ctx.translate(492, 419);
   ctx.rotate(-0.04);
-  rect(ctx, -52, -12, 104, 16, '#31413c');
-  rect(ctx, -52, -12, 104, 4, PALETTE.paper);
+  rect(ctx, -62, -13, 124, 18, '#31413c');
+  rect(ctx, -62, -13, 124, 4, PALETTE.paper);
   ctx.fillStyle = PALETTE.paper;
-  ctx.font = '700 11px Georgia, serif';
+  ctx.font = '700 13px Georgia, serif';
   ctx.textAlign = 'center';
   ctx.fillText('TIDE LEDGER', 0, 1);
   ctx.restore();
@@ -731,8 +747,8 @@ function drawDesk(ctx, state, time) {
   ctx.arc(16, -3, 7, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-  rect(ctx, 452, 404, 16, 22, '#101c1a');
-  rect(ctx, 456, 398, 8, 7, PALETTE.brass);
+  rect(ctx, 566, 404, 16, 22, '#101c1a');
+  rect(ctx, 570, 398, 8, 7, PALETTE.brass);
   // the amber lamp, the room's only warm light
   const lampX = 612;
   const flicker = 1 + Math.sin(time * 9) * 0.012 + Math.sin(time * 23) * 0.008;
@@ -774,8 +790,8 @@ function drawFloorAndRug(ctx, state, time) {
   // rug with a diamond border
   ctx.fillStyle = '#5e2a24';
   ctx.beginPath();
-  ctx.moveTo(372, 538);
-  ctx.lineTo(912, 538);
+  ctx.moveTo(372, 524);
+  ctx.lineTo(912, 524);
   ctx.lineTo(992, 612);
   ctx.lineTo(292, 612);
   ctx.closePath();
@@ -783,8 +799,8 @@ function drawFloorAndRug(ctx, state, time) {
   ctx.strokeStyle = '#c9973f';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(392, 548);
-  ctx.lineTo(894, 548);
+  ctx.moveTo(392, 534);
+  ctx.lineTo(894, 534);
   ctx.lineTo(962, 606);
   ctx.lineTo(324, 606);
   ctx.closePath();
@@ -792,7 +808,7 @@ function drawFloorAndRug(ctx, state, time) {
   ctx.fillStyle = 'rgba(201,151,63,0.5)';
   for (let i = 0; i < 7; i += 1) {
     const cx = 452 + i * 66;
-    const cy = 578;
+    const cy = 564;
     ctx.beginPath();
     ctx.moveTo(cx, cy - 11);
     ctx.lineTo(cx + 15, cy);
@@ -805,16 +821,16 @@ function drawFloorAndRug(ctx, state, time) {
   ctx.fillStyle = 'rgba(0,0,0,0.45)';
   ctx.beginPath();
   ctx.moveTo(292, 612);
-  ctx.lineTo(372, 538);
+  ctx.lineTo(372, 524);
   ctx.lineTo(452, 612);
   ctx.closePath();
   ctx.fill();
   if (!state.inventory.screwdriver) {
-    drawScrewdriverIcon(ctx, 368, 588, 1.05);
+    drawScrewdriverIcon(ctx, 368, 580, 1.05);
   }
-  ctx.fillStyle = '#7a3a30';
+  ctx.fillStyle = '#8a4638';
   ctx.beginPath();
-  ctx.moveTo(372, 538);
+  ctx.moveTo(372, 524);
   ctx.lineTo(452, 612);
   ctx.lineTo(372, 612);
   ctx.closePath();
@@ -846,21 +862,38 @@ function drawFloorAndRug(ctx, state, time) {
   // bucket catching the window drip
   ctx.fillStyle = '#5a646a';
   ctx.beginPath();
-  ctx.moveTo(238, 522);
-  ctx.lineTo(292, 522);
-  ctx.lineTo(284, 560);
-  ctx.lineTo(246, 560);
+  ctx.moveTo(700, 518);
+  ctx.lineTo(756, 518);
+  ctx.lineTo(748, 558);
+  ctx.lineTo(708, 558);
   ctx.closePath();
   ctx.fill();
+  ctx.strokeStyle = '#39424a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(728, 518, 27, Math.PI, Math.PI * 2);
+  ctx.stroke();
   ctx.fillStyle = PALETTE.water;
   ctx.beginPath();
-  ctx.ellipse(265, 524, 26, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(728, 520, 27, 5, 0, 0, Math.PI * 2);
   ctx.fill();
-  const dripY = 470 + ((time * 130) % 48);
+  const dripY = 448 + ((time * 130) % 66);
   ctx.fillStyle = 'rgba(190,230,232,0.8)';
   ctx.beginPath();
-  ctx.ellipse(265, dripY, 2.4, 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(728, dripY, 2.4, 4, 0, 0, Math.PI * 2);
   ctx.fill();
+  // crate of lamp oil under the safe, foreground weight on the right
+  rect(ctx, 852, 492, 128, 66, '#5a3a20');
+  ctx.strokeStyle = '#2c1c10';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(852, 492, 128, 66);
+  line(ctx, 852, 514, 980, 514, '#2c1c10', 2.5);
+  line(ctx, 852, 536, 980, 536, '#2c1c10', 2.5);
+  ctx.fillStyle = 'rgba(232,220,192,0.75)';
+  ctx.font = '700 15px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('LAMP OIL', 916, 530);
+  ctx.textAlign = 'left';
 }
 
 /** Top bar: title, the three lock chips, tide countdown, mute. */
@@ -963,7 +996,7 @@ export function drawTideOfficeRoom(ctx, state, time, hoverId, focusId) {
   rect(ctx, 0, 56, 1280, 556, shade);
 
   drawWindow(ctx, time, dawn);
-  drawSignalPoster(ctx, 352, 96, 168, 240);
+  drawSignalPoster(ctx, 340, 96, 196, 240);
   drawClock(ctx);
   // UV lamp bar over the painting
   rect(ctx, 636, 78, 188, 10, '#23282c');
@@ -982,6 +1015,29 @@ export function drawTideOfficeRoom(ctx, state, time, hoverId, focusId) {
     rect(ctx, 644, 84, 172, 4, '#c9b8ff');
   }
   drawBuoyPainting(ctx, 612, 96, 236, 196, state.uvLampOn, false);
+  // tide chart pinned up between the fuse panel and the safe
+  rect(ctx, 814, 344, 56, 76, PALETTE.paper);
+  ctx.strokeStyle = '#a08c60';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(814, 344, 56, 76);
+  ctx.fillStyle = PALETTE.ink;
+  ctx.font = '700 10px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('TIDES', 842, 360);
+  ctx.strokeStyle = PALETTE.water;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let px = 0; px <= 44; px += 4) {
+    const py = 388 + Math.sin(px * 0.22) * 9;
+    if (px === 0) ctx.moveTo(820 + px, py);
+    else ctx.lineTo(820 + px, py);
+  }
+  ctx.stroke();
+  ctx.fillStyle = PALETTE.sealRed;
+  ctx.beginPath();
+  ctx.arc(842, 348, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.textAlign = 'left';
   drawFusePanel(ctx, state);
   drawSafe(ctx, state);
   drawDoor(ctx, state, dawn);
