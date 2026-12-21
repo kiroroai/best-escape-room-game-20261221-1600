@@ -302,12 +302,13 @@ export function drawInventoryBar(ctx, state, hoverKey, focusKey) {
         roundedRect(ctx, rect.x - 6, rect.y - 6, rect.w + 12, rect.h + 12, 10);
         ctx.stroke();
         ctx.setLineDash([]);
+        // tag sits left of the slot: above it is the hint button's ground
         ctx.fillStyle = '#ffb84d';
-        roundedRect(ctx, rect.x + 30, rect.y - 26, rect.w - 60, 22, 6);
+        roundedRect(ctx, rect.x - 122, rect.y + 24, 112, 22, 6);
         ctx.fill();
         ctx.fillStyle = '#14201e';
         ctx.font = '700 12.5px Georgia, serif';
-        ctx.fillText('combined: oiled', rect.x + rect.w / 2, rect.y - 11);
+        ctx.fillText('combined: oiled', rect.x - 66, rect.y + 39);
       }
     } else {
       ctx.fillStyle = 'rgba(232,220,192,0.28)';

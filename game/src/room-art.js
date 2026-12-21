@@ -956,7 +956,7 @@ function drawStopcock(ctx, state) {
   ctx.fillStyle = PALETTE.ink;
   ctx.font = '700 11.5px Georgia, serif';
   ctx.textAlign = 'center';
-  ctx.fillText(state.valveTurned ? 'SHUT: SLOWED' : 'STOPCOCK', cx, 430);
+  ctx.fillText(state.valveTurned ? 'SLOWED' : 'STOPCOCK', cx, 430);
   ctx.textAlign = 'left';
 }
 
@@ -984,7 +984,19 @@ export function drawHud(ctx, state, muted) {
     ctx.fillStyle = beaten ? PALETTE.amber : 'rgba(232,220,192,0.75)';
     ctx.font = '700 14px Georgia, serif';
     ctx.textAlign = 'center';
-    ctx.fillText(beaten ? `${names[i]} ✓` : names[i], x + 58, 33);
+    ctx.fillText(names[i], x + (beaten ? 50 : 58), 33);
+    if (beaten) {
+      // drawn tick, not a glyph: serif fallbacks drop the checkmark
+      ctx.strokeStyle = PALETTE.amber;
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x + 88, 28);
+      ctx.lineTo(x + 94, 34);
+      ctx.lineTo(x + 104, 21);
+      ctx.stroke();
+      ctx.lineCap = 'butt';
+    }
   });
   // tide countdown, red under two minutes
   ctx.textAlign = 'right';

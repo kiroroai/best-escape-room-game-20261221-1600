@@ -419,7 +419,7 @@ export function drawEndScreen(ctx, state, hoverId, focusId) {
   ctx.textAlign = 'center';
   if (state.screen === 'escaped') {
     ctx.fillStyle = PALETTE.paper;
-    ctx.font = '700 44px Georgia, serif';
+    ctx.font = '700 40px Georgia, serif';
     ctx.fillText('OUT BEFORE THE TIDE', 520, 224);
     ctx.fillStyle = 'rgba(232,220,192,0.88)';
     ctx.font = '19px Georgia, serif';
@@ -434,7 +434,7 @@ export function drawEndScreen(ctx, state, hoverId, focusId) {
     drawBrassKeyIcon(ctx, 670, 392, 1, true);
   } else {
     ctx.fillStyle = '#bfe0e2';
-    ctx.font = '700 44px Georgia, serif';
+    ctx.font = '700 40px Georgia, serif';
     ctx.fillText('THE TIDE TOOK THE OFFICE', 520, 224);
     ctx.fillStyle = 'rgba(232,220,192,0.88)';
     ctx.font = '19px Georgia, serif';

@@ -409,14 +409,17 @@ function draw(time) {
   const roomFocus = focusId && focusId.startsWith('spot:') ? focusId.slice(5) : null;
   drawTideOfficeRoom(ctx, state, time, roomHover, roomFocus);
   drawHud(ctx, state, isMuted());
-  drawMessageLine(ctx, state, focusId);
-  const itemHover = hoverId && hoverId.startsWith('item:') ? hoverId.slice(5) : null;
-  const itemFocus = focusId && focusId.startsWith('item:') ? focusId.slice(5) : null;
-  drawInventoryBar(ctx, state, itemHover, itemFocus);
 
   if (state.screen === 'title') drawTitleScreen(ctx, hoverId, focusId);
   else if (state.screen === 'escaped' || state.screen === 'flooded') drawEndScreen(ctx, state, hoverId, focusId);
   else if (state.panel) drawZoomPanel(ctx, state, hoverId, focusId);
+
+  // Message, hint and pockets draw last: they stay live and readable
+  // under a close-up, where a combine may need to happen.
+  drawMessageLine(ctx, state, focusId);
+  const itemHover = hoverId && hoverId.startsWith('item:') ? hoverId.slice(5) : null;
+  const itemFocus = focusId && focusId.startsWith('item:') ? focusId.slice(5) : null;
+  drawInventoryBar(ctx, state, itemHover, itemFocus);
 
   const label = hoverLabel();
   if (label) {
